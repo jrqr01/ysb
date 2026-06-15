@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>珈蓉启睿 · 路基病害监测系统</title>
+    <!-- SheetJS 用于客户端读取 .xlsx 文件 -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #eef2f5;
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Roboto, sans-serif;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .app-container {
+            max-width: 1200px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.15);
+            overflow: hidden;
+        }
+        .page {
+            padding: 28px 32px 36px;
+            display: none;
+            animation: fadeIn 0.25s ease;
+            min-height: 520px;
+        }
+        .page.active-page { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 导航栏 */
+        .nav-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            border-bottom: 1px solid #e9edf2;
+            padding-bottom: 12px;
+        }
+        .back-btn {
+            background: #f0f2f5;
+            border: none;
+            font-size: 1rem;
+            padding: 8px 18px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: 500;
+            color: #1e466e;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: 0.2s;
+        }
+        .back-btn:hover { background: #e4e9f0; transform: translateX(-2px); }
+        .back-btn.disabled { opacity: 0.4; pointer-events: none; }
+        .title-section {
+            font-size: 1.35rem;
+            font-weight: 600;
+            color: #0b2b40;
+            letter-spacing: -0.2px;
+        }
+        .title-icon { color: #d48806; margin-right: 6px; }
+
+        /* 首页大按钮 */
+        .home-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 32px;
+            margin-top: 50px;
+            margin-bottom: 30px;
+        }
+        .big-btn {
+            background: linear-gradient(135deg, #1a5f7a, #0d3f55);
+            color: white;
+            border: none;
+            font-size: 1.8rem;
+            font-weight: 600;
+            padding: 28px 48px;
+            min-width: 240px;
+            border-radius: 64px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 8px 18px rgba(0,32,64,0.2);
+            letter-spacing: 2px;
+        }
+        .big-btn:hover { transform: scale(1.02); background: linear-gradient(135deg, #217a9b, #11556e); }
+        .big-btn:active { transform: scale(0.98); }
+        .tag-center {
+            text-align: center;
+            margin: 12px 0 8px;
+        }
+        .badge {
+            background: #eef2fa;
+            border-radius: 40px;
+            padding: 4px 16px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #1e5a77;
+        }
+        footer {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 32px;
+            color: #93a9bb;
+            border-top: 1px solid #eef2f8;
+            padding-top: 20px;
+        }
+
+        /* 表单卡片 */
+        .form-card {
+            background: #f9fafc;
+            border-radius: 28px;
+            padding: 24px 28px;
+            margin: 20px 0;
+            border: 1px solid #eef2f8;
+        }
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            margin-bottom: 18px;
+            align-items: flex-end;
+        }
+        .filter-item {
+            flex: 1 1 180px;
+            min-width: 140px;
+        }
+        .filter-item label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #2c5a7a;
+            margin-bottom: 6px;
+            letter-spacing: 0.3px;
+        }
+        select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 20px;
+            border: 1px solid #cfdfed;
+            background: white;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #1e3b4f;
+            outline: none;
+            transition: 0.2s;
+        }
+        select:focus { border-color: #1a7f9e; box-shadow: 0 0 0 2px rgba(26,95,122,0.2); }
+        .confirm-btn {
+            background: #1a5f7a;
+            color: white;
+            border: none;
+            padding: 10px 28px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 20px;
+        }
+        .confirm-btn:hover { background: #0e4b62; transform: translateY(-1px); }
+
+        /* 加载提示 */
+        .loading-msg {
+            text-align: center;
+            color: #6c8ea0;
+            padding: 30px 10px;
+            font-size: 0.95rem;
+        }
+        .spinner {
+            display: inline-block;
+            width: 20px; height: 20px;
+            border: 3px solid #cfdfed;
+            border-top-color: #1a5f7a;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* 连接中页面 */
+        .connecting-content {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        .connecting-icon { font-size: 4rem; margin-bottom: 20px; }
+        .connecting-text {
+            font-size: 1.3rem;
+            color: #1e466e;
+            font-weight: 500;
+            margin-bottom: 20px;
+        }
+        .connecting-bar {
+            width: 320px; max-width: 80%;
+            height: 6px;
+            background: #e0e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 0 auto;
+        }
+        .connecting-bar-inner {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #1a5f7a, #4a9ebd);
+            border-radius: 10px;
+            animation: progressAnim 2.5s ease-in-out infinite;
+        }
+        @keyframes progressAnim {
+            0%   { width: 0%; }
+            50%  { width: 70%; }
+            100% { width: 100%; }
+        }
+        .connecting-sub {
+            margin-top: 24px;
+            color: #7a99b0;
+            font-size: 0.95rem;
+        }
+
+        /* 查询条件信息条 */
+        .query-info-bar {
+            background: #f0f7fe;
+            border-radius: 20px;
+            padding: 12px 18px;
+            margin-bottom: 18px;
+            font-size: 0.88rem;
+            color: #1e5a77;
+        }
+
+        /* 表格 */
+        .table-wrapper {
+            overflow-x: auto;
+            margin: 16px 0;
+            border-radius: 20px;
+            border: 1px solid #e2e8f0;
+            background: white;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        th {
+            background: #eef3fc;
+            padding: 14px 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #1f5068;
+            white-space: nowrap;
+        }
+        td {
+            padding: 12px;
+            border-top: 1px solid #ecf1f6;
+            color: #2c3f4c;
+        }
+        .file-link {
+            color: #1a7f9e;
+            text-decoration: none;
+            font-weight: 500;
+            border-bottom: 1px dashed #8bc0d4;
+            cursor: pointer;
+        }
+        .file-link:hover { color: #0c5b74; border-bottom-style: solid; }
+
+        /* 文件详情卡片 */
+        .detail-card {
+            background: #fef7e0;
+            padding: 28px;
+            border-radius: 28px;
+            margin: 20px 0;
+            border-left: 6px solid #ffb347;
+        }
+        .detail-card .field {
+            margin-bottom: 12px;
+            line-height: 1.6;
+        }
+        .detail-card .field-label {
+            font-weight: 600;
+            color: #3a5a6a;
+        }
+        .detail-card .content-box {
+            background: white;
+            border-radius: 20px;
+            padding: 16px;
+            margin-top: 12px;
+            line-height: 1.7;
+        }
+        .action-btns {
+            display: flex;
+            gap: 16px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .action-btn {
+            background: #1a5f7a;
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .action-btn:hover { background: #0e4b62; }
+        .action-btn.outline {
+            background: white;
+            color: #1a5f7a;
+            border: 2px solid #1a5f7a;
+        }
+        .action-btn.outline:hover { background: #f0f7fe; }
+
+        /* 无数据页面 */
+        .no-data-content {
+            text-align: center;
+            padding: 80px 20px;
+        }
+        .no-data-icon { font-size: 5rem; margin-bottom: 20px; }
+        .no-data-text {
+            font-size: 1.5rem;
+            color: #5a7a8a;
+            font-weight: 600;
+        }
+        .no-data-sub {
+            color: #7a99b0;
+            margin-top: 12px;
+            font-size: 1rem;
+        }
+
+        /* 通知条 */
+        .demo-notice {
+            background: #fef5e7;
+            border-left: 5px solid #f5b042;
+            padding: 10px 16px;
+            border-radius: 20px;
+            font-size: 0.82rem;
+            color: #7a5a1a;
+            margin-bottom: 14px;
+        }
+
+        @media (max-width: 640px) {
+            .page { padding: 20px 16px; }
+            .big-btn { font-size: 1.2rem; padding: 18px 28px; min-width: 160px; }
+            .filter-group { gap: 12px; }
+            .filter-item { flex: 1 1 100%; min-width: 100%; }
+            .title-section { font-size: 1.1rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container" id="app">
+
+    <!-- ============ 页面1：首页 ============ -->
+    <div id="page1" class="page active-page">
+        <div class="nav-bar">
+            <div></div>
+            <div class="title-section"><span class="title-icon">🏗️</span>路基病害智能监测系统</div>
+            <button class="back-btn disabled" disabled>← 返回</button>
+        </div>
+        <div class="tag-center"><span class="badge">珈蓉启睿 · InSAR 技术</span></div>
+        <div class="home-buttons">
+            <button class="big-btn" id="btnMonitorResult">📊 监测成果</button>
+            <button class="big-btn" id="btnOnlineMonitor">📡 在线监测</button>
+        </div>
+        <footer>兰州局 · 路基沉降及病害智能预警平台</footer>
+    </div>
+
+    <!-- ============ 页面：在线监测连接中 ============ -->
+    <div id="pageConnecting" class="page">
+        <div class="nav-bar">
+            <button class="back-btn" id="backFromConnecting">← 返回</button>
+            <div class="title-section"><span class="title-icon">📡</span>在线监测</div>
+            <div></div>
+        </div>
+        <div class="connecting-content">
+            <div class="connecting-icon">🌐</div>
+            <div class="connecting-text">珈蓉启睿（成都）科技有限公司<br>局域网连接中...</div>
+            <div class="connecting-bar"><div class="connecting-bar-inner"></div></div>
+            <div class="connecting-sub">正在建立与监测服务器的安全连接，请稍候…</div>
+        </div>
+        <footer>珈蓉启睿科技 · 动态监测研发中</footer>
+    </div>
+
+    <!-- ============ 页面2：监测成果查询表单 ============ -->
+    <div id="page2" class="page">
+        <div class="nav-bar">
+            <button class="back-btn" id="backFromPage2">← 返回</button>
+            <div class="title-section"><span class="title-icon">📋</span>监测成果查询</div>
+            <div></div>
+        </div>
+        <div class="form-card">
+            <div class="filter-group">
+                <div class="filter-item">
+                    <label>🏭 工务段名</label>
+                    <select id="depName"><option value="">加载中...</option></select>
+                </div>
+                <div class="filter-item">
+                    <label>🛤️ 线名</label>
+                    <select id="lineName"><option value="">加载中...</option></select>
+                </div>
+                <div class="filter-item">
+                    <label>🚉 车站名起</label>
+                    <select id="stationStart"><option value="">加载中...</option></select>
+                </div>
+                <div class="filter-item">
+                    <label>🚉 车站名止</label>
+                    <select id="stationEnd"><option value="">加载中...</option></select>
+                </div>
+                <div class="filter-item">
+                    <label>📅 监测季度</label>
+                    <select id="quarterSelect"><option value="">加载中...</option></select>
+                </div>
+            </div>
+            <button class="confirm-btn" id="confirmQueryBtn">✅ 确认</button>
+            <div style="font-size:0.75rem; color:#6c8ea0; margin-top:12px;">
+                * 选择条件后点击确认，查看对应 InSAR 监测成果列表
+            </div>
+        </div>
+        <footer>基于 InSAR 形变场与路基专项监测</footer>
+    </div>
+
+    <!-- ============ 页面3：成果清单表格 ============ -->
+    <div id="page3" class="page">
+        <div class="nav-bar">
+            <button class="back-btn" id="backFromPage3">← 返回</button>
+            <div class="title-section"><span class="title-icon">📂</span>路基病害监测成果清单</div>
+            <div></div>
+        </div>
+        <div class="query-info-bar" id="queryInfoBar">暂无查询条件</div>
+        <div class="demo-notice">
+            ⚠️ <strong>示警说明：</strong> 本页面所列成果清单为系统演示示意数据，真实项目请以最终正式交付成果为准。
+        </div>
+        <div class="table-wrapper">
+            <table id="resultTable">
+                <thead>
+                    <tr>
+                        <th>文件名称 <span style="font-weight:400;">(超级链接)</span></th>
+                        <th>成果类型</th>
+                        <th>监测季度</th>
+                        <th>大小 / 备注</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="4" style="text-align:center; padding:40px;">请先选择查询条件</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <footer>点击文件名称可查看详细成果描述</footer>
+    </div>
+
+    <!-- ============ 页面：无监测成果 ============ -->
+    <div id="pageNoData" class="page">
+        <div class="nav-bar">
+            <button class="back-btn" id="backFromNoData">← 返回</button>
+            <div class="title-section"><span class="title-icon">📭</span>查询结果</div>
+            <div></div>
+        </div>
+        <div class="no-data-content">
+            <div class="no-data-icon">🔍</div>
+            <div class="no-data-text">该询查条件无监测成果</div>
+            <div class="no-data-sub" id="noDataDetail">请返回重新选择查询条件</div>
+        </div>
+        <footer>请尝试其他季度或其他线路</footer>
+    </div>
+
+    <!-- ============ 页面4：文件预览/下载 ============ -->
+    <div id="page4" class="page">
+        <div class="nav-bar">
+            <button class="back-btn" id="backFromPage4">← 返回</button>
+            <div class="title-section"><span class="title-icon">📄</span>成果详情</div>
+            <div></div>
+        </div>
+        <div class="detail-card" id="detailCard">
+            <div style="font-size:1.2rem; font-weight:600;">📎 文件详情</div>
+            <div id="detailContent" style="margin-top:16px;">正在加载...</div>
+        </div>
+        <footer>数据基于 SAR 卫星及地面验证数据联合解译</footer>
+    </div>
+</div>
+
+<script>
+// ============================================================
+//  数据存储
+// ============================================================
+let queryData = {           // 查询条件.xlsx 解析后的数据
+    depNames: [],           // 工务段名列表
+    lineNames: [],          // 线名列表
+    stationStarts: [],      // 车站名起列表
+    stationEnds: [],        // 车站名止列表
+    quarters: []            // 监测季度列表
+};
+
+let currentFileList = [];   // 当前展示的文件列表
+let currentQuarter = '';    // 当前选中的季度
+
+// ============================================================
+//  页面切换 (SPA)
+// ============================================================
+let historyStack = ['page1'];
+let currentPageId = 'page1';
+
+const pages = {
+    page1:          document.getElementById('page1'),
+    page2:          document.getElementById('page2'),
+    page3:          document.getElementById('page3'),
+    page4:          document.getElementById('page4'),
+    pageConnecting: document.getElementById('pageConnecting'),
+    pageNoData:     document.getElementById('pageNoData')
+};
+
+function showPage(pageId, addToHistory) {
+    if (addToHistory === undefined) addToHistory = true;
+    if (!pages[pageId]) return;
+    if (currentPageId === pageId) return;
+    if (addToHistory && historyStack[historyStack.length - 1] !== pageId) {
+        historyStack.push(pageId);
+    }
+    Object.keys(pages).forEach(pid => pages[pid].classList.remove('active-page'));
+    pages[pageId].classList.add('active-page');
+    currentPageId = pageId;
+    updateBackButton();
+}
+
+function goBack() {
+    if (historyStack.length <= 1) return;
+    historyStack.pop();
+    const prev = historyStack[historyStack.length - 1];
+    if (prev && pages[prev]) {
+        Object.keys(pages).forEach(pid => pages[pid].classList.remove('active-page'));
+        pages[prev].classList.add('active-page');
+        currentPageId = prev;
+        updateBackButton();
+    }
+}
+
+function updateBackButton() {
+    const firstPage = (historyStack.length <= 1);
+    document.querySelectorAll('.back-btn').forEach(btn => {
+        if (firstPage) { btn.classList.add('disabled'); btn.disabled = true; }
+        else { btn.classList.remove('disabled'); btn.disabled = false; }
+    });
+}
+
+// ============================================================
+//  填充下拉菜单
+// ============================================================
+function populateSelect(id, items) {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    sel.innerHTML = '';
+    items.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = item;
+        sel.appendChild(opt);
+    });
+}
+
+// ============================================================
+//  读取 XLSX 文件 (客户端)
+// ============================================================
+async function loadQueryConditions() {
+    const url = '查询条件.xlsx';
+    try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('无法加载查询条件.xlsx');
+        const ab = await resp.arrayBuffer();
+        const wb = XLSX.read(ab, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+        // data[0] 是表头行；从 data[1] 开始是数据行
+        const headers = data[0] || [];
+        const colSets = { depNames: new Set(), lineNames: new Set(), stationStarts: new Set(), stationEnds: new Set(), quarters: new Set() };
+        for (let r = 1; r < data.length; r++) {
+            const row = data[r];
+            if (row[0] && row[0].toString().trim()) colSets.depNames.add(row[0].toString().trim());
+            if (row[1] && row[1].toString().trim()) colSets.lineNames.add(row[1].toString().trim());
+            if (row[2] && row[2].toString().trim()) colSets.stationStarts.add(row[2].toString().trim());
+            if (row[3] && row[3].toString().trim()) colSets.stationEnds.add(row[3].toString().trim());
+            if (row[4] && row[4].toString().trim()) colSets.quarters.add(row[4].toString().trim());
+        }
+        queryData.depNames      = [...colSets.depNames];
+        queryData.lineNames     = [...colSets.lineNames];
+        queryData.stationStarts = [...colSets.stationStarts];
+        queryData.stationEnds   = [...colSets.stationEnds];
+        queryData.quarters      = [...colSets.quarters];
+
+        populateSelect('depName',      queryData.depNames);
+        populateSelect('lineName',     queryData.lineNames);
+        populateSelect('stationStart', queryData.stationStarts);
+        populateSelect('stationEnd',   queryData.stationEnds);
+        populateSelect('quarterSelect', queryData.quarters);
+
+        console.log('查询条件加载完成:', queryData);
+    } catch (e) {
+        console.error('加载查询条件失败:', e);
+        // 降级：使用硬编码默认值
+        const fallback = ['定西工务段','兰州西工务段','武威工务段','中卫工务段'];
+        populateSelect('depName', fallback);
+        populateSelect('lineName', ['陇海线']);
+        populateSelect('stationStart', ['南河川']);
+        populateSelect('stationEnd', ['新阳镇']);
+        populateSelect('quarterSelect', ['2025年2季度','2025年3季度','2025年4季度','2026年1季度']);
+        queryData.depNames = fallback;
+        queryData.lineNames = ['陇海线'];
+        queryData.stationStarts = ['南河川'];
+        queryData.stationEnds = ['新阳镇'];
+        queryData.quarters = ['2025年2季度','2025年3季度','2025年4季度','2026年1季度'];
+    }
+}
+
+// ============================================================
+//  读取成果清单
+// ============================================================
+async function loadResultList(quarter) {
+    // 构建文件名：如 "2025年2季度成果清单.xlsx"
+    const fileName = quarter + '成果清单.xlsx';
+    try {
+        const resp = await fetch(fileName);
+        if (!resp.ok) throw new Error('文件不存在: ' + fileName);
+        const ab = await resp.arrayBuffer();
+        const wb = XLSX.read(ab, { type: 'array' });
+
+        // 查找匹配季度的 sheet
+        const sheetNames = wb.SheetNames;
+        let sheetName = sheetNames.find(sn => sn === quarter) || sheetNames[0];
+        const ws = wb.Sheets[sheetName];
+        const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+        // 第一行是表头，后续是数据行
+        const files = [];
+        for (let r = 1; r < data.length; r++) {
+            const row = data[r];
+            if (!row[0] || !row[0].toString().trim()) continue;
+            files.push({
+                name:      row[0].toString().trim(),
+                type:      (row[1] || '').toString().trim(),
+                quarter:   (row[2] || quarter).toString().trim(),
+                size:      (row[3] || '').toString().trim(),
+                remark:    (row[4] || '').toString().trim()
+            });
+        }
+        return files;
+    } catch (e) {
+        console.error('加载成果清单失败:', e);
+        return null; // 文件不存在
+    }
+}
+
+// ============================================================
+//  渲染成果表格
+// ============================================================
+function renderResultTable(files) {
+    const infoDiv = document.getElementById('queryInfoBar');
+    const dep      = document.getElementById('depName').value;
+    const line     = document.getElementById('lineName').value;
+    const start    = document.getElementById('stationStart').value;
+    const end      = document.getElementById('stationEnd').value;
+    const quarter  = document.getElementById('quarterSelect').value;
+
+    infoDiv.innerHTML = `🔍 当前查询条件：${dep} · ${line} · ${start} → ${end} · ${quarter} &nbsp;&nbsp;
+        <span style="background:#dceaf5; padding:2px 12px; border-radius:24px;">共 ${files.length} 项成果</span>`;
+
+    const tbody = document.getElementById('tableBody');
+    if (!files.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:40px;">暂无监测成果</td></tr>';
+        return;
+    }
+    let html = '';
+    files.forEach((f, idx) => {
+        const safeName   = escHtml(f.name);
+        const safeType   = escHtml(f.type);
+        const safeQuarter = escHtml(f.quarter);
+        const safeSize   = escHtml(f.size);
+        const safeRemark = escHtml(f.remark);
+        const remarkShort = safeRemark.length > 30 ? safeRemark.slice(0,30)+'…' : safeRemark;
+        html += `<tr>
+            <td><a class="file-link" data-idx="${idx}" data-filename="${safeName}" data-filetype="${safeType}"
+                   data-quarter="${safeQuarter}" data-size="${safeSize}" data-remark="${safeRemark}">📄 ${safeName}</a></td>
+            <td>${safeType}</td>
+            <td>${safeQuarter}</td>
+            <td>${safeSize} · ${remarkShort}</td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+
+    // 绑定超链接点击
+    document.querySelectorAll('.file-link').forEach(el => {
+        el.addEventListener('click', function(e) {
+            e.preventDefault();
+            const idx = this.getAttribute('data-idx');
+            showFileDetail(files[parseInt(idx)]);
+            showPage('page4', true);
+        });
+    });
+}
+
+// ============================================================
+//  文件预览详情 (含 AI 生成内容)
+// ============================================================
+function showFileDetail(file) {
+    const container = document.getElementById('detailContent');
+    const safeName  = escHtml(file.name);
+    const safeType  = escHtml(file.type);
+    const safeQuarter = escHtml(file.quarter);
+    const safeSize  = escHtml(file.size);
+    const safeRemark = escHtml(file.remark);
+
+    // 根据文件名生成 AI 内容描述
+    let aiDesc = generateAIDescription(file.name);
+
+    container.innerHTML = `
+        <div style="background:white; border-radius:24px; padding:20px;">
+            <p style="font-size:1.3rem; font-weight:600; border-bottom:2px solid #ffb347; display:inline-block; padding-right:12px;">
+                📑 ${safeName}
+            </p>
+            <div class="field" style="margin-top:18px;">
+                <span class="field-label">📂 成果类型：</span> ${safeType}
+            </div>
+            <div class="field">
+                <span class="field-label">📅 监测季度：</span> ${safeQuarter}
+            </div>
+            <div class="field">
+                <span class="field-label">⚖️ 文件大小：</span> ${safeSize}
+            </div>
+            <div class="field">
+                <span class="field-label">📌 专项说明：</span> ${safeRemark}
+            </div>
+            <div class="content-box">
+                <strong>🔬 AI 内容摘要：</strong><br><br>
+                ${aiDesc}
+            </div>
+            <div class="action-btns">
+                <button class="action-btn" onclick="alert('📥 下载功能示意：文件 \\n${safeName}\\n\\n实际部署时连接后端下载接口。')">⬇️ 下载文件</button>
+                <button class="action-btn outline" onclick="goBack()">← 返回列表</button>
+            </div>
+            <div style="background:#f3f7fb; border-radius:20px; padding:14px; margin-top:16px; font-size:0.85rem;">
+                ⚡ 该成果通过审核，支持在线预览及完整下载（模拟环境）。<br>
+                <span style="font-size:0.8rem; color:#6c8ea0;">* 本系统为示意展示，真实数据以正式交付为准。</span>
+            </div>
+        </div>
+    `;
+}
+
+// ============================================================
+//  AI 内容描述生成 (根据文件名智能生成)
+// ============================================================
+function generateAIDescription(fileName) {
+    const descMap = {
+        '点目标数据': '包含各相干点目标（PS 点）的时序形变数据库，涵盖每个监测期的形变值、标准差及坐标信息。通过永久散射体雷达干涉技术（PS-InSAR），对该段落路基进行毫米级精度的逐期形变追踪，支持整体沉降与差异沉降的点级分析。',
+        '点目标形变速率数据': '基于 PS-InSAR 解算获取的年度平均形变速率数据（单位：mm/yr），反映各点目标的长期沉降趋势。可用于识别沉降漏斗和差异沉降的高风险区段，为工务段提供定量化的路基稳定性分级依据。',
+        '点目标累计形变量数据': '相对于起始观测时刻的累计形变量数据，反映路基结构体的逐期累积沉降趋势。通过时序累积曲线，辅助判断路基处于稳定期、加速沉降期还是趋于收敛阶段。',
+        '插值形变速率数据': '采用克里金插值算法生成的全断面形变速率栅格数据（GeoTIFF），空间分辨率显著提升。用于识别线路范围内的整体沉降分布特征，尤其适用于过渡段和桥隧连接处的差异变形分析。',
+        '插值累计形变量数据': '连续表面累计沉降栅格图层，展示监测区形变场的时空演化全貌。直观呈现沉降中心位置、影响范围及扩展趋势，为路基病害分区管理提供数据支撑。',
+        '点目标分布图': 'PS 点及 DS 点空间分布专题图，展示雷达相干目标的密度及覆盖情况。辅助评估监测数据的空间代表性和可靠性，同时标识出建筑物、桥梁等特殊地物的散射特征。',
+        '点目标形变速率图': '基于点目标形变速率的可视化专题图，采用红-黄色阶标识沉降区域，蓝-绿色阶标识抬升区域。支持快速定位形变异常段落，提高日常巡检修人员的判读效率。',
+        '点目标累计形变速率图': '点目标累计形变量成图显示，以等值线叠加方式展示各监测点从基准期至当前时段的累计沉降量分布，便于对比不同区段的相对变形差异。',
+        '插值形变速率图': '全断面插值速率的可视化图件，突出差异沉降过渡带及边坡微小形变异常区。融合铁路里程标识，帮助工务技术人员精准掌握线路每延米的形变状态。',
+        '插值累计形变速率图': '插值累计形变等值线渲染图，结合铁路里程和构造物位置标注，直观呈现路基病害重点段落，为集中修和重点病害整治提供空间决策依据。',
+        '铁路路基沉降监测报告': '综合 InSAR 监测成果编制的专项分析报告，涵盖线路整体沉降统计、典型断面差异沉降分析、形变时序曲线及变化趋势研判。包含沉降量统计分析表和维修对策建议，满足兰州局路基病害管理要求。',
+        '精度验证报告': '基于实地水准测量数据或北斗验证点，对 InSAR 解译结果进行系统性精度评定。提供中误差（RMSE）、相关系数（R²）、平均绝对误差（MAE）等精度指标，确保遥感监测成果的可靠性和工程适用性。'
+    };
+    for (const [key, desc] of Object.entries(descMap)) {
+        if (fileName.includes(key)) return desc;
+    }
+    return '基于 SAR 卫星影像和永久散射体技术获取该段落路基形变信息。该成果涵盖形变速率、累计沉降及病害判释等内容，辅助现场养护维修决策。';
+}
+
+// ============================================================
+//  转义 HTML
+// ============================================================
+function escHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>]/g, m => m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;');
+}
+
+// ============================================================
+//  确认查询
+// ============================================================
+async function onConfirmQuery() {
+    const dep     = document.getElementById('depName').value;
+    const line    = document.getElementById('lineName').value;
+    const start   = document.getElementById('stationStart').value;
+    const end     = document.getElementById('stationEnd').value;
+    const quarter = document.getElementById('quarterSelect').value;
+
+    if (!dep || !line || !start || !end || !quarter) {
+        alert('请完整填写所有查询条件');
+        return;
+    }
+
+    currentQuarter = quarter;
+
+    // 尝试加载成果清单
+    const files = await loadResultList(quarter);
+    if (files === null) {
+        // 文件不存在 → 无监测成果
+        document.getElementById('noDataDetail').textContent =
+            `查询条件：${dep} · ${line} · ${start} → ${end} · ${quarter}，该季度暂无对应监测成果。`;
+        showPage('pageNoData', true);
+        return;
+    }
+
+    if (files.length === 0) {
+        document.getElementById('noDataDetail').textContent =
+            `查询条件：${dep} · ${line} · ${start} → ${end} · ${quarter}，该季度暂无监测数据。`;
+        showPage('pageNoData', true);
+        return;
+    }
+
+    currentFileList = files;
+    renderResultTable(files);
+    showPage('page3', true);
+}
+
+// ============================================================
+//  初始化事件绑定
+// ============================================================
+function initEvents() {
+    // 首页按钮
+    document.getElementById('btnMonitorResult').addEventListener('click', () => showPage('page2', true));
+    document.getElementById('btnOnlineMonitor').addEventListener('click', () => showPage('pageConnecting', true));
+
+    // 返回按钮
+    document.getElementById('backFromConnecting').addEventListener('click', goBack);
+    document.getElementById('backFromPage2').addEventListener('click', goBack);
+    document.getElementById('backFromPage3').addEventListener('click', goBack);
+    document.getElementById('backFromPage4').addEventListener('click', goBack);
+    document.getElementById('backFromNoData').addEventListener('click', goBack);
+
+    // 确认查询
+    document.getElementById('confirmQueryBtn').addEventListener('click', onConfirmQuery);
+}
+
+// ============================================================
+//  启动
+// ============================================================
+window.addEventListener('DOMContentLoaded', async () => {
+    initEvents();
+    updateBackButton();
+
+    // 显示加载状态
+    const loadingMsg = '<option value="">加载中...</option>';
+    ['depName','lineName','stationStart','stationEnd','quarterSelect'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel && sel.options.length === 0) sel.innerHTML = loadingMsg;
+    });
+
+    // 加载查询条件数据
+    await loadQueryConditions();
+
+    console.log('系统初始化完成');
+});
+</script>
+</body>
+</html>
